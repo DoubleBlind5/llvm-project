@@ -47,6 +47,10 @@
 #include <utility>
 #include <vector>
 
+#include "clang/AST/ASTContext.h"
+#include "clang/AST/RecursiveASTVisitor.h"
+
+
 using namespace clang;
 using namespace ento;
 
@@ -109,7 +113,31 @@ void PathPieces::flattenTo(PathPieces &Primary, PathPieces &Current,
   }
 }
 
-PathDiagnostic::~PathDiagnostic() = default;
+static void printFileAndLine(llvm::raw_ostream &out, const SourceManager &SM,
+                             FileID FID, int line) {
+  llvm::StringRef fullPath =
+      SM.getFileEntryRefForID(FID)->getName();
+  out << fullPath << ' ' << line;
+}
+
+
+PathDiagnostic::~PathDiagnostic() {
+  if (CheckerName != "alpha.core.SlicingCriterion")
+    return;
+  if (!Loc.isValid())
+    return;
+  for (auto filenumbers : FunctionNames) {
+    llvm::errs() << "a\n";
+    if (filenumbers.first.isInvalid())
+      continue;
+    for (auto &[line, filename] : filenumbers.second) {
+      // llvm::StringRef fileName = llvm::sys::path::filename(fullPath);
+      llvm::errs() << "Slicing loc: ";
+      printFileAndLine(llvm::errs(), Loc.getManager(), filenumbers.first, line);
+      llvm::errs() << ' ' << filename << '\n';
+    }
+  }
+}
 
 PathDiagnostic::PathDiagnostic(
     StringRef CheckerName, const Decl *declWithIssue, StringRef bugtype,
